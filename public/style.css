@@ -370,6 +370,36 @@ body {
     color: var(--muted);
 }
 
+/* ============ 底图压暗（卫星影像本身偏亮，压成深色大屏风格） ============ */
+.basemap-sat {
+    filter: brightness(0.45) saturate(0.6) contrast(1.08);
+}
+
+/* ============ 地图中文地名标注 ============ */
+.leaflet-tooltip.map-label {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    white-space: nowrap;
+    pointer-events: none;
+    font-family: inherit;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
+}
+.leaflet-tooltip.map-label::before { display: none; }
+.leaflet-tooltip.map-label.province {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #a8bedc;
+}
+.leaflet-tooltip.map-label.city {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: #e2eefc;
+}
+
 /* ============ 地图弹窗 ============ */
 .leaflet-popup-content-wrapper {
     background: rgba(10, 18, 34, 0.94);

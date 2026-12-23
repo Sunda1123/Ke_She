@@ -54,6 +54,8 @@ Ke_She2/
 │   ├── style.css            深色毛玻璃大屏样式
 │   ├── app.js               全部前端逻辑（地图 / 色斑 / 站点 / 预警 / 时间轴）
 │   ├── data/neimenggu.json  内蒙古自治区边界 GeoJSON（本地，离线可用）
+│   ├── data/china_provinces.json  全国省级边界 + 中文省名标注
+│   ├── data/neimenggu_cities.json 内蒙古 12 盟市边界 + 中文市名标注
 │   ├── icon/                图层图标（温度/湿度/风/降水 + leaf.svg / fire.svg）
 │   └── vendor/leaflet/      Leaflet 1.9.4 本地库
 ├── data/fire.db             SQLite 数据库（运行时生成）
@@ -156,9 +158,10 @@ risk  = clamp((raw - 0.25) / 0.55, 0, 1) * 100
 
 ## 九、配色 / 底图说明
 
-- 底图：Esri **World Dark Gray Base + Reference**（深色、免密钥；需要联网加载瓦片）
-- 省界：本地 `public/data/neimenggu.json`（阿里云 DataV 行政区边界，不依赖网络）
-- 即使断网：色斑场、站点圆点、省界、侧栏、时间轴照样能跑，只是底图瓦片变灰
+- 底图：Esri **World Imagery** 卫星影像（**无文字标注**，免密钥，需要联网），用 CSS `filter` 压暗成深色大屏风格（`.basemap-sat`）
+- 中文地名：本地 GeoJSON 自己画（`china_provinces.json` 全国省级 + `neimenggu_cities.json` 内蒙古 12 盟市），视野拉远显示省名、放大到内蒙古后自动换成盟市名；原来的英文参考层已去掉
+- 边界：本地 `public/data/neimenggu.json` 内蒙古轮廓（亮青色）；`china_provinces.json` 同时提供全国省级细线边框（不依赖网络）
+- 即使断网：色斑场、站点圆点、省界、中文地名、侧栏、时间轴照样能跑，只是底图瓦片变灰
 
 ---
 

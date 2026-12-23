@@ -121,16 +121,15 @@ function initMap(meta) {
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    // 深色底图（Esri Dark Gray Canvas）：底图 + 地名标注两层
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    // 卫星底图（Esri World Imagery，无任何文字标注）。
+    // 原来的深灰底图自带英文地名（MONGOLIA / Yellow Sea…），中文地名改为本地 GeoJSON 自己画（见 initChineseLabels）
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 16,
-        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
-    }).addTo(map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 16
+        className: 'basemap-sat',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
     }).addTo(map);
 
-    // 图层夹层（从下到上）：底图 tilePane(200) → 数据色斑 fieldPane(350) → 省界 borderPane(370) → 站点 overlayPane(400)
+    // 图层夹层（从下到上）：底图 tilePane(200) → 数据色斑 fieldPane(350) → 省界 borderPane(370) → 中文地名 labelPane(380) → 站点 overlayPane(400)
     map.createPane('fieldPane');
     map.getPane('fieldPane').style.zIndex = 350;
     map.getPane('fieldPane').style.pointerEvents = 'none';
@@ -138,6 +137,12 @@ function initMap(meta) {
     map.createPane('borderPane');
     map.getPane('borderPane').style.zIndex = 370;
     map.getPane('borderPane').style.pointerEvents = 'none';
+
+    map.createPane('labelPane');
+    map.getPane('labelPane').style.zIndex = 380;
+    map.getPane('labelPane').style.pointerEvents = 'none';
+
+    initChineseLabels(map);
 
     // 内蒙古自治区边界（本地 GeoJSON，不依赖网络）
     fetch('data/neimenggu.json')
@@ -155,6 +160,87 @@ function initMap(meta) {
             }).addTo(map);
         })
         .catch(err => console.warn('boundary load failed:', err));
+}
+
+/* ================= 中文地名标注 ================= */
+
+// 「内蒙古自治区」→「内蒙古」，「呼和浩特市」→「呼和浩特」，「兴安盟」保持
+function shortPlaceName(name) {
+    return name.replace(/(壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区|省|市)$/, '');
+}
+
+function addMapLabel(map, latlng, text, cls) {
+    return L.tooltip({
+        permanent: true,
+        direction: 'center',
+        className: 'map-label ' + cls,
+        pane: 'labelPane',
+        interactive: false,
+    }).setLatLng(latlng).setContent(text).addTo(map);
+}
+
+// 省名用 china_provinces.json（全国省级边界），市名用 neimenggu_cities.json（内蒙古 12 盟市）
+// 视野拉远时显示省名，放大到内蒙古里面后换成盟市名
+async function initChineseLabels(map) {
+    const provinceLabels = [];
+    const cityLabels = [];
+
+    const pickPoint = (props) => {
+        if (Array.isArray(props.centroid) && props.centroid.length === 2) return props.centroid;
+        if (Array.isArray(props.center) && props.center.length === 2) return props.center;
+        return null;
+    };
+
+    try {
+        const geo = await fetch('data/china_provinces.json').then(r => r.json());
+        // 全国省级边框（细线，给内蒙古一个地理参照）
+        L.geoJSON(geo, {
+            pane: 'borderPane',
+            interactive: false,
+            style: {
+                color: '#8fb8e0',
+                weight: 1,
+                opacity: 0.28,
+                fill: false
+            }
+        }).addTo(map);
+
+        geo.features.forEach(f => {
+            const p = f.properties || {};
+            const pt = pickPoint(p);
+            if (!p.name || !pt) return;
+            provinceLabels.push(addMapLabel(map, [pt[1], pt[0]], shortPlaceName(p.name), 'province'));
+        });
+    } catch (err) {
+        console.warn('province labels load failed:', err);
+    }
+
+    try {
+        const geo = await fetch('data/neimenggu_cities.json').then(r => r.json());
+        geo.features.forEach(f => {
+            const p = f.properties || {};
+            const pt = pickPoint(p);
+            if (!p.name || !pt) return;
+            cityLabels.push(addMapLabel(map, [pt[1], pt[0]], shortPlaceName(p.name), 'city'));
+        });
+    } catch (err) {
+        console.warn('city labels load failed:', err);
+    }
+
+    const refresh = () => {
+        const showCity = map.getZoom() >= 5.75;
+        provinceLabels.forEach(t => {
+            const el = t.getElement();
+            if (el) el.style.display = showCity ? 'none' : '';
+        });
+        cityLabels.forEach(t => {
+            const el = t.getElement();
+            if (el) el.style.display = showCity ? '' : 'none';
+        });
+    };
+
+    map.on('zoomend', refresh);
+    refresh();
 }
 
 function fieldBounds() {
