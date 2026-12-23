@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>内蒙古森林草原火灾气象预警</title>
+    <link rel="icon" type="image/svg+xml" href="icon/fire.svg">
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 全屏地图：数据图层 + 站点标记都画在这里 -->
+    <div id="map"></div>
+
+    <!-- 顶部标题栏 -->
+    <header class="topbar glass">
+        <div class="brand">
+            <div class="brand-icon">
+                <img src="icon/fire.svg" alt="">
+            </div>
+            <div>
+                <h1>内蒙古森林草原火灾气象预警</h1>
+                <p>Fire Weather Early Warning Platform · 模拟数据</p>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <span class="pill" id="currentTimePill">预报时间 --</span>
+            <span class="pill online"><i class="dot"></i>服务在线</span>
+        </div>
+    </header>
+
+    <!-- 左侧：图层切换栏（由 app.js 根据 /api/meta 生成） -->
+    <nav class="layer-bar glass" id="layerBar"></nav>
+
+    <!-- 右侧：预警 / 站点面板 -->
+    <aside class="sidebar glass">
+        <div class="tabs">
+            <button class="tab active" data-tab="alerts">火险预警</button>
+            <button class="tab" data-tab="stations">监测站点</button>
+        </div>
+        <div class="panel-body" id="panelAlerts"></div>
+        <div class="panel-body hidden" id="panelStations"></div>
+    </aside>
+
+    <!-- 底部：时间轴 -->
+    <footer class="timeline glass">
+        <button id="playBtn" class="play-btn" title="播放 / 暂停">▶</button>
+        <div class="timeline-main">
+            <input type="range" id="timeSlider" min="0" max="23" step="1" value="0">
+            <div class="timeline-meta">
+                <span id="timeStart">--</span>
+                <span id="timeNow" class="now">--</span>
+                <span id="timeEnd">--</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 左下角：图例 -->
+    <div class="legend glass">
+        <div class="legend-title">
+            <span id="legendName">--</span>
+            <span id="legendUnit"></span>
+        </div>
+        <div class="legend-bar" id="legendBar"></div>
+        <div class="legend-ticks">
+            <span id="legendMin">--</span>
+            <span id="legendMax">--</span>
+        </div>
+    </div>
+
+    <script src="vendor/leaflet/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# 编译产物
+backend/server.exe
+backend/*.o
+
+# 运行时生成的数据库
+data/*.db
+
+# 日志与临时文件
+*.log
+_server.pid
