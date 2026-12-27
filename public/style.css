@@ -126,29 +126,31 @@ body {
 .layer-bar {
     position: fixed;
     left: 16px;
-    top: 104px;
+    top: 100px;
     width: 86px;
-    padding: 8px;
+    padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
 }
 
 .layer-btn {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 9px 4px;
+    gap: 2px;
+    padding: 6px 2px;
     border: 1px solid transparent;
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 10px;
     cursor: pointer;
     transition: all 0.18s ease;
 }
-.layer-btn img { width: 24px; height: 24px; opacity: 0.8; }
+.layer-btn img { width: 20px; height: 20px; opacity: 0.8; }
 .layer-btn:hover { background: rgba(56, 189, 248, 0.1); color: var(--text); }
 .layer-btn.active {
     color: #fff;
@@ -260,9 +262,48 @@ body {
     white-space: nowrap;
 }
 .badge.normal { color: #86efac; background: rgba(34, 197, 94, 0.16); border: 1px solid rgba(34, 197, 94, 0.35); }
+.badge.low    { color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); }
 .badge.watch  { color: #fde68a; background: rgba(250, 204, 21, 0.14); border: 1px solid rgba(250, 204, 21, 0.35); }
 .badge.high   { color: #fdba74; background: rgba(251, 146, 60, 0.16); border: 1px solid rgba(251, 146, 60, 0.4); }
 .badge.extreme{ color: #fca5a5; background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45); }
+
+/* 火险预警信号（蓝/黄/橙/红）与流程状态 */
+.alert-tags { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.signal {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.signal.blue   { color: #bfdbfe; background: rgba(59, 130, 246, 0.22); border: 1px solid rgba(59, 130, 246, 0.55); }
+.signal.yellow { color: #fde68a; background: rgba(250, 204, 21, 0.18); border: 1px solid rgba(250, 204, 21, 0.55); }
+.signal.orange { color: #fdba74; background: rgba(249, 115, 22, 0.2); border: 1px solid rgba(249, 115, 22, 0.55); }
+.signal.red    { color: #fecaca; background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(239, 68, 68, 0.6); }
+
+.alert-status { font-size: 11px; color: var(--muted); }
+.status-pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    color: #bfe8ff;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+/* 卫星火点列表的小圆点 */
+.fire-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    flex: none;
+    background: #ff5a1f;
+    box-shadow: 0 0 8px rgba(255, 90, 31, 0.8);
+}
+.fire-dot.cross { background: #a855f7; box-shadow: 0 0 8px rgba(168, 85, 247, 0.85); }
 
 /* 站点列表 */
 .station-row {
@@ -370,6 +411,35 @@ body {
     color: var(--muted);
 }
 
+/* 分类图层图例（土地覆被：MCD12Q1 IGBP 17 类，两列排布，过高时可滚动） */
+.legend-cats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px 8px;
+    max-height: 172px;
+    overflow-y: auto;
+    font-size: 10.5px;
+    color: var(--muted);
+}
+.legend-cats.hidden { display: none; }
+.legend-cat { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.legend-cat i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* 历史常起火点标记 */
+.hotspot-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    background: transparent;
+    border: none;
+    filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.9));
+}
+.hotspot-note { font-size: 12px; line-height: 1.55; color: #cbd8ea; margin-top: 8px; }
+.hotspot-emoji { font-size: 16px; line-height: 1; margin-right: 2px; }
+.hotspot-row { border-left: 3px solid var(--high); }
+
 /* ============ 底图压暗（卫星影像本身偏亮，压成深色大屏风格） ============ */
 .basemap-sat {
     filter: brightness(0.45) saturate(0.6) contrast(1.08);
@@ -425,6 +495,223 @@ body {
 .pop-grid b { color: #dbeafe; font-weight: 600; }
 .pop-grid .risk b { color: #fca5a5; }
 
+/* ============ 顶部：搜索框 / 实时 / 操作按钮 ============ */
+.search-box { flex: 0 1 240px; }
+.search-box input {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(8, 16, 30, 0.65);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: all 0.15s;
+}
+.search-box input:focus { border-color: rgba(56, 189, 248, 0.6); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12); }
+.search-box input::placeholder { color: var(--muted); }
+
+button.pill { cursor: pointer; font-family: inherit; transition: all 0.15s; }
+button.pill:hover { background: rgba(56, 189, 248, 0.22); }
+button.pill.logged {
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.35);
+}
+
+.pill.live { display: inline-flex; align-items: center; gap: 6px; color: #bae6fd; }
+.pill.live .dot { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation: livePulse 2s ease-in-out infinite; }
+.pill.live b { font-weight: 700; color: #fff; }
+.pill.live.pulse { color: #fff; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.7), 0 0 16px rgba(56, 189, 248, 0.45); }
+@keyframes livePulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.55); opacity: 0.45; }
+}
+
+/* ============ KPI 统计条 ============ */
+.kpi-bar {
+    position: fixed;
+    top: 94px;
+    left: 116px;
+    right: 372px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.kpi-chips { display: flex; align-items: center; gap: 8px; }
+.kpi-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(16, 28, 50, 0.6);
+    color: var(--muted);
+}
+.kpi-chip i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.kpi-chip b { color: var(--text); font-weight: 700; }
+.kpi-chip.extreme i { background: var(--extreme); box-shadow: 0 0 6px var(--extreme); }
+.kpi-chip.high i { background: var(--high); box-shadow: 0 0 6px var(--high); }
+.kpi-chip.low i { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+.kpi-chip.watch i { background: var(--watch); box-shadow: 0 0 6px var(--watch); }
+.kpi-chip.normal i { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.kpi-sep { width: 1px; height: 20px; background: var(--line); }
+.kpi-stat { color: var(--muted); }
+.kpi-stat b { color: var(--text); font-size: 14px; margin: 0 3px; }
+.kpi-sub { color: var(--muted); font-size: 11px; }
+
+/* ============ 预警等级筛选 ============ */
+.filter-row {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+}
+.filter-row.hidden { display: none; }
+.filter-chip {
+    flex: 1;
+    padding: 5px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.filter-chip:hover { color: var(--text); background: rgba(56, 189, 248, 0.1); }
+.filter-chip.active {
+    color: #fff;
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.2);
+}
+
+/* ============ 站点列表：行 + 操作按钮 ============ */
+.station-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.station-tools .mini-btn { flex: none; padding: 4px 10px; }
+.station-row { cursor: default; }
+.station-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.station-right { display: flex; align-items: center; gap: 6px; }
+.row-ops { display: flex; gap: 4px; }
+.op-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.op-btn:hover { color: var(--text); background: rgba(56, 189, 248, 0.12); }
+.op-btn.del:hover { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); }
+
+.mini-btn.primary {
+    color: #fff;
+    border-color: transparent;
+    background: linear-gradient(135deg, #38bdf8, #6366f1);
+}
+.mini-btn.primary:hover { filter: brightness(1.12); }
+
+/* ============ 弹窗（登录 / 站点表单） ============ */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 8, 16, 0.62);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}
+.modal-backdrop.hidden { display: none; }
+.modal {
+    width: 370px;
+    max-width: calc(100vw - 32px);
+    padding: 20px 22px;
+}
+.modal h3 { font-size: 16px; margin-bottom: 8px; }
+.modal-hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-bottom: 12px; }
+.modal-hint b { color: #bfe8ff; }
+.modal form { display: flex; flex-direction: column; gap: 10px; }
+.modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.modal input {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: rgba(8, 16, 30, 0.8);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+}
+.modal input:focus { border-color: rgba(56, 189, 248, 0.6); }
+.modal .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal-error { min-height: 16px; font-size: 12px; color: #fca5a5; }
+.modal-actions { display: flex; gap: 8px; }
+.modal-actions .mini-btn { padding: 8px 10px; font-size: 13px; }
+
+/* ============ 底部提示条 ============ */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 108px;
+    transform: translateX(-50%);
+    z-index: 2500;
+    padding: 9px 16px;
+    font-size: 13px;
+    color: #dbeafe;
+    background: rgba(10, 18, 34, 0.92);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, visibility 0.25s;
+}
+.toast.hidden { opacity: 0; visibility: hidden; }
+
+/* ============ 弹窗里的火险曲线 ============ */
+.pop-chart-title {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin: 10px 0 4px;
+}
+.pop-chart {
+    display: block;
+    width: 100%;
+    height: 96px;
+    border-radius: 8px;
+    background: rgba(8, 16, 30, 0.6);
+    border: 1px solid rgba(120, 160, 220, 0.15);
+}
+
 /* ============ 启动失败提示 ============ */
 .boot-error {
     position: fixed;
@@ -438,6 +725,10 @@ body {
 }
 
 /* ============ 窄屏适配 ============ */
+@media (max-width: 1200px) {
+    .kpi-bar { display: none; }
+    .search-box { flex-basis: 170px; }
+}
 @media (max-width: 1100px) {
     .sidebar { width: 300px; }
     .timeline { width: calc(100vw - 420px); }

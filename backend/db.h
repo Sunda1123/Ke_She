@@ -25,6 +25,7 @@ public:
 
     long long queryInt(const std::string& sql, long long fallback = 0);
     std::string queryText(const std::string& sql, const std::string& fallback = "");
+    long long lastInsertRowId();   // 最近一次 INSERT 自增的 id
 
 private:
     sqlite3* raw_ = nullptr;

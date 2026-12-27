@@ -20,14 +20,33 @@
             </div>
             <div>
                 <h1>内蒙古森林草原火灾气象预警</h1>
-                <p>Fire Weather Early Warning Platform · 模拟数据</p>
+                <p id="subtitle">Fire Weather Early Warning Platform · 模拟数据</p>
             </div>
         </div>
+
+        <div class="search-box">
+            <input id="citySearch" list="cityList" placeholder="搜索盟市 / 站点，回车定位" autocomplete="off">
+            <datalist id="cityList"></datalist>
+        </div>
+
         <div class="topbar-right">
             <span class="pill" id="currentTimePill">预报时间 --</span>
-            <span class="pill online"><i class="dot"></i>服务在线</span>
+            <span class="pill live" id="livePill" title="后端每 10 秒模拟一次实时观测更新">
+                <i class="dot"></i>实时模拟 <b id="liveTick">0</b>
+            </span>
+            <button class="pill action" id="exportBtn" title="导出当前时次的站点火险日报">导出 CSV</button>
+            <button class="pill action" id="authBtn">登录</button>
         </div>
     </header>
+
+    <!-- 顶部 KPI 统计条（JS 根据当前时次站点数据填） -->
+    <div class="kpi-bar glass" id="kpiBar">
+        <div class="kpi-chips" id="kpiChips"></div>
+        <div class="kpi-sep"></div>
+        <div class="kpi-stat">最高火险 <b id="kpiMax">--</b><span id="kpiMaxName" class="kpi-sub"></span></div>
+        <div class="kpi-stat">平均火险 <b id="kpiAvg">--</b></div>
+        <div class="kpi-stat">平均温度 <b id="kpiTemp">--</b></div>
+    </div>
 
     <!-- 左侧：图层切换栏（由 app.js 根据 /api/meta 生成） -->
     <nav class="layer-bar glass" id="layerBar"></nav>
@@ -37,9 +56,19 @@
         <div class="tabs">
             <button class="tab active" data-tab="alerts">火险预警</button>
             <button class="tab" data-tab="stations">监测站点</button>
+            <button class="tab" data-tab="fires">卫星火点</button>
+            <button class="tab" data-tab="hotspots">历史火点</button>
+        </div>
+        <div class="filter-row" id="alertFilter">
+            <button class="filter-chip active" data-level="all">全部</button>
+            <button class="filter-chip" data-level="极高">极高</button>
+            <button class="filter-chip" data-level="高">高</button>
+            <button class="filter-chip" data-level="较高">较高</button>
         </div>
         <div class="panel-body" id="panelAlerts"></div>
         <div class="panel-body hidden" id="panelStations"></div>
+        <div class="panel-body hidden" id="panelFirePoints"></div>
+        <div class="panel-body hidden" id="panelHotspots"></div>
     </aside>
 
     <!-- 底部：时间轴 -->
@@ -65,6 +94,61 @@
         <div class="legend-ticks">
             <span id="legendMin">--</span>
             <span id="legendMax">--</span>
+        </div>
+        <div class="legend-cats hidden" id="legendCats"></div>
+    </div>
+
+    <!-- 提示条 -->
+    <div class="toast hidden" id="toast"></div>
+
+    <!-- 登录弹窗 -->
+    <div class="modal-backdrop hidden" id="loginModal">
+        <div class="modal glass">
+            <h3>管理员登录</h3>
+            <p class="modal-hint">演示账号：<b>admin / admin123</b>（管理员，可确认预警、增删改站点） · <b>viewer / viewer123</b>（只读）</p>
+            <form id="loginForm">
+                <label>用户名
+                    <input id="loginUser" value="admin" autocomplete="username">
+                </label>
+                <label>密码
+                    <input id="loginPass" type="password" value="admin123" autocomplete="current-password">
+                </label>
+                <div class="modal-error" id="loginError"></div>
+                <div class="modal-actions">
+                    <button type="button" class="mini-btn" id="loginCancel">取消</button>
+                    <button type="submit" class="mini-btn primary">登录</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 站点新增 / 编辑弹窗 -->
+    <div class="modal-backdrop hidden" id="stationModal">
+        <div class="modal glass">
+            <h3 id="stationModalTitle">新增监测站</h3>
+            <form id="stationForm">
+                <input type="hidden" id="stationId">
+                <label>站点名称
+                    <input id="stName" required placeholder="例如：包头东站">
+                </label>
+                <label>所属盟市
+                    <input id="stLeague" placeholder="例如：包头市">
+                </label>
+                <div class="row-2">
+                    <label>纬度 lat
+                        <input id="stLat" type="number" step="0.001" required value="43.0">
+                    </label>
+                    <label>经度 lng
+                        <input id="stLng" type="number" step="0.001" required value="113.0">
+                    </label>
+                </div>
+                <p class="modal-hint">纬度 37.5~53.5、经度 97~126(模型范围)。新增或移动站点后，后端会按网格重算 24 个时次的读数与预警。</p>
+                <div class="modal-error" id="stationError"></div>
+                <div class="modal-actions">
+                    <button type="button" class="mini-btn" id="stationCancel">取消</button>
+                    <button type="submit" class="mini-btn primary">保存</button>
+                </div>
+            </form>
         </div>
     </div>
 

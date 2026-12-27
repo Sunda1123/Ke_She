@@ -82,3 +82,7 @@ std::string Db::queryText(const std::string& sql, const std::string& fallback) {
     });
     return out;
 }
+
+long long Db::lastInsertRowId() {
+    return (long long)sqlite3_last_insert_rowid(raw_);
+}

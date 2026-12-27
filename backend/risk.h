@@ -3,31 +3,56 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include "land.h"
 
-// ============ 火险指数（0~100） ============
-// 高温、干燥、大风、植被多（燃料多）→ 火险高；降水 → 火险降低。
-// 教学用的简化模型（真实业务会用 FWI 等气象火险指数），但输入的 5 个气象要素都是同一套数据。
-inline double fireRisk(double temp, double humidity, double wind, double veg, double rain) {
+// ============ 火险指数（0~100）—— 精修版（对应 MODIS MCD12Q1 IGBP 17 类地表）============
+// 输入：温度、相对湿度、风速、植被覆盖度、降水，以及 IGBP 地表覆盖类别（决定可燃物系数）
+//
+//   F = fuel(class) × ( 0.30·T + 0.26·DRY^1.15 + 0.18·W^1.15 + 0.12·DRY·W + 0.10·V ) × (1 − 0.65·R)
+//       T   温度   T = clamp((t + 10) / 40)       高温加速可燃物干燥
+//       DRY 干燥度 DRY = 1 − RH/100               1.15 次幂放大低湿区间
+//       W   风速   W = clamp(wind / 12)            1.15 次幂放大大风影响
+//       DRY·W      干 × 风 交互项                  又干又刮风最危险
+//       V   植被   V = veg / 100                   燃料载量
+//       R   降水   R = clamp(rain / 15)            降水抑制（0.65 强度）
+//       fuel       可燃物系数，按 IGBP 17 类取值（见 land.h / landCoverFuel）：
+//                  稀树草原 1.10 > 多树草原 1.05 > 草地 1.00 > 常绿针叶林 0.98 > 落叶针叶林 0.95
+//                  > 郁闭灌丛 0.90 > 混交林 0.88 > 农田植被镶嵌 0.86 > 稀疏灌丛 0.80
+//                  > 农田 0.78 > 常绿阔叶林 0.72 > 落叶阔叶林 0.70 > 裸地荒漠 0.58
+//                  > 永久湿地 0.35 > 城市建成区 0.20 > 永久冰雪 0.10 > 水体 0.05
+// 归一化：F 的常见区间约 0.16 ~ 0.76 → (F − 0.16) / 0.60 × 100
+inline double fireRisk(double temp, double humidity, double wind, double veg, double rain, int landcover = LC_GRASSLAND) {
     auto clamp01 = [](double v) { return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); };
 
-    double tN = clamp01((temp + 10.0) / 40.0);    // -10 ~ 30 ℃ → 0~1
-    double dry = clamp01(1.0 - humidity / 100.0); // 湿度越低越干
-    double wN = clamp01(wind / 12.0);             // 0 ~ 12 m/s → 0~1
-    double vN = clamp01(veg / 100.0);             // 植被越多燃料越多
-    double rainN = clamp01(rain / 20.0);          // 0 ~ 20 mm → 0~1
+    double tN = clamp01((temp + 10.0) / 40.0);          // -10 ~ 30 ℃ → 0~1
+    double dry = clamp01(1.0 - humidity / 100.0);        // 湿度越低越干
+    double dryN = std::pow(dry, 1.15);                   // 低湿区间放大
+    double wN = std::pow(clamp01(wind / 12.0), 1.15);    // 0 ~ 12 m/s → 0~1
+    double vN = clamp01(veg / 100.0);                    // 植被越多燃料越多
+    double rainN = clamp01(rain / 15.0);                 // 0 ~ 15 mm → 0~1
 
-    double raw = 0.25 * tN + 0.22 * dry + 0.18 * wN + 0.15 * vN + 0.20 * (dry * wN);
-    raw *= (1.0 - 0.55 * rainN);
-    // 把 raw 的常见区间 0.25~0.80 拉伸到 0~100，让高低火险的对比更明显
-    return clamp01((raw - 0.25) / 0.55) * 100.0;
+    double weather = 0.30 * tN + 0.26 * dryN + 0.18 * wN + 0.12 * (dryN * wN) + 0.10 * vN;
+    double raw = landCoverFuel(landcover) * weather * (1.0 - 0.65 * rainN);
+
+    return clamp01((raw - 0.16) / 0.60) * 100.0;
 }
 
-// 火险等级（阈值同时用于站点列表、警报和前端徽章）
+// 火险气象等级（国标思路的五级：低 / 较低 / 较高 / 高 / 极高）
 inline std::string riskLevel(double risk) {
     if (risk >= 75.0) return "极高";
-    if (risk >= 62.0) return "较高";
-    if (risk >= 50.0) return "关注";
-    return "正常";
+    if (risk >= 62.0) return "高";
+    if (risk >= 50.0) return "较高";
+    if (risk >= 35.0) return "较低";
+    return "低";
+}
+
+// 森林草原火险预警信号（蓝 / 黄 / 橙 / 红 四级）；未达"较高"不发布信号
+inline std::string signalFor(double risk) {
+    if (risk >= 85.0) return "红色";
+    if (risk >= 75.0) return "橙色";
+    if (risk >= 62.0) return "黄色";
+    if (risk >= 50.0) return "蓝色";
+    return "";
 }
 
 // 双线性采样：把 (lat, lng) 映射到网格坐标，取周围 4 个格点加权平均

@@ -15,9 +15,10 @@ if errorlevel 1 goto :fail
 
 echo.
 echo [OK] Build success.
-echo   Run:  server.exe
+echo   Run:  run.bat        (or server.exe)
 echo   Then open: http://localhost:8080
 echo.
+if /i "%1"=="nopause" exit /b 0
 pause
 exit /b 0
 
