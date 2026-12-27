@@ -306,6 +306,8 @@ risk = clamp((raw - 0.16) / 0.60, 0, 1) * 100
 
 - 底图：Esri **World Imagery** 卫星影像（**无文字标注**，免密钥，需要联网），用 CSS `filter` 压暗成深色大屏风格（`.basemap-sat`）
 - **只展示内蒙古**：只画 `public/data/neimenggu.json` 的内蒙古轮廓，不再画其他省份边界/省名；初始视野用 `fitBounds` 对准内蒙古（并限制拖动范围）
+- **边界数据里的"那一块缺口"**：标准行政区划数据（DataV / 高德来源）把**黑龙江省大兴安岭地区加格达奇区**（约 123.8–124.4°E、50.2–50.6°N，1351 km²，行政上属黑龙江、地理上嵌在呼伦贝尔市鄂伦春自治旗境内）当作「洞」挖掉了。
+  对本平台来说那是大兴安岭林区（防火重点关注区），留个洞既难看也没意义 → 已把 `neimenggu.json` / `neimenggu_cities.json` 里的内环删掉（只保留外环），边界线与色斑裁剪现在是完整的一块
 - 中文地名：拉远显示「内蒙古自治区」，放大（zoom ≥ 5.75）换成 `neimenggu_cities.json` 里的 12 个盟市名
 - **色斑裁剪**：`fieldDataUrl()` 渲染完网格后用 `globalCompositeOperation='destination-in'` 沿内蒙古边界 `fill('evenodd')` 裁掉行政区外像素，所以色斑和边界完全重合
 - **行政区以外压暗**：`maskPane`（z-index 300，夹在底图与色斑之间）放一张多边形：外圈是一张大矩形、内蒙古的环当作"洞"（Leaflet 默认 `fill-rule: evenodd`），`fillOpacity: 0.62` 把邻国/邻省压暗。
