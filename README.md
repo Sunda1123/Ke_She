@@ -13,6 +13,11 @@
 - **只显示内蒙古自治区**：只画内蒙古边界与 12 个盟市中文地名，不再显示其他省份边界/省名；视野自动对准内蒙古
 - **色斑裁剪到内蒙古边界**：温度等 6 层色斑只画在内蒙古行政区内（边界外透明），不再是一个矩形
 - **切换 7 个图层**：温度、相对湿度、风速、植被覆盖度、降水量（3 小时）、火险指数、**土地覆被**
+- **河网叠加（独立开关）**：左侧栏最下方「河网」按钮（虚线边框，和 7 个格点图层的单选互相独立）叠加 Natural Earth 1:10m 河流中心线
+  （`public/data/rivers.json`，21 条 / 34 KB）：黄河、额尔古纳河、黑龙江、海拉尔河、嫩江、西辽河、西拉木伦河、辽河、洮儿河、绰尔河、克鲁伦河、桑干河等。
+  线宽按 Natural Earth 的 `scalerank` 分级（1~4 → 2.6px，5~6 → 2.0，7~8 → 1.5，9 → 1.1），鼠标悬停显示河名；
+  画在 `riverPane`（z-index 360，色斑之上、省界之下）
+  - 为什么 MODIS 上看不到河：MCD12Q1 是 500 m 分类产品，大河宽度几十米到一两百米，进不了像元 → 只能识别湖泊（呼伦湖、达里诺尔、乌梁素海等）；河流必须靠矢量图层叠
 - **土地覆被 = 真实 MODIS 卫星分类影像**：**MODIS MCD12Q1 LC_Type1（IGBP 17 类分类，年度，500 m）**，由 `tools/fetch_landcover.py` 从 NASA GIBS 抓取（免登录），产出两份文件：
   - `public/data/modis_landcover_raw.png`（2832×1584，**NASA 原图、原生 500 m 细节、不做任何聚合**）—— 图层显示用的就是这张原图，前端按墨卡托逐行重采样 + 裁剪到内蒙古行政区内，图例配色也和 NASA 官方 IGBP 配色一致
   - `public/data/landcover_grid.json`（198×354 网格 = 每个格子一个 0~16 的**类别码**）—— 给火险计算与站点地表类型用（公式要的是类别码不是颜色）
@@ -96,13 +101,15 @@ Ke_She2/
 │   ├── data/landcover_grid.json  MODIS MCD12Q1 土地覆被网格（IGBP 17 类，198×354）
 │   ├── data/modis_landcover_raw.png  MODIS 原图（NASA GIBS 渲染，2832×1584，土地覆被图层显示用）
 │   ├── data/weather_grid.json    真实气象要素（Open-Meteo ERA5/预报，33×59×24 时次）
+│   ├── data/rivers.json     河网（Natural Earth 1:10m 河流中心线，裁到内蒙古，21 条）
 │   ├── data/china_provinces.json  全国省级边界（已不使用，保留备用）
 │   ├── data/neimenggu_cities.json 内蒙古 12 盟市中文名标注
 │   ├── icon/                图层图标（温度/湿度/风/降水 + leaf/terrain/fire.svg）
 │   └── vendor/leaflet/      Leaflet 1.9.4 本地库
 ├── tools/
 │   ├── fetch_landcover.py   抓取 MODIS MCD12Q1 土地覆被（NASA GIBS）→ landcover_grid.json + 原图 PNG
-│   └── fetch_weather.py     抓取真实气象要素（Open-Meteo ERA5/预报）→ weather_grid.json
+│   ├── fetch_weather.py     抓取真实气象要素（Open-Meteo ERA5/预报）→ weather_grid.json
+│   └── fetch_rivers.py      抓取河网（Natural Earth 1:10m，英文名转中文、裁到内蒙古）→ rivers.json
 ├── data/fire.db             SQLite 数据库（运行时生成）
 └── README.md
 ```

@@ -30,6 +30,7 @@ const state = {
     alertFilter: 'all',         // 预警等级筛选：all / 极高 / 较高 / 关注
 
     clipRings: null,            // 内蒙古边界的所有环（[lng, lat] 数组），用于把色斑裁剪到行政区内
+    riversOn: false,            // 河网开关（矢量叠加层）
     hotspots: [],               // 历史常起火点
     hotspotMarkers: new Map(),  // hotspotId -> L.Marker
     fires: [],                  // 卫星火点（含蒙古国境外火）
@@ -238,6 +239,10 @@ async function initMap(meta) {
     map.createPane('labelPane');
     map.getPane('labelPane').style.zIndex = 380;
     map.getPane('labelPane').style.pointerEvents = 'none';
+
+    // 河网（矢量）：压在色斑之上、省界之下
+    map.createPane('riverPane');
+    map.getPane('riverPane').style.zIndex = 360;
 
     // 内蒙古自治区边界（本地 GeoJSON，不依赖网络）：画边界 + 保存环坐标给色斑裁剪用
     try {
@@ -939,12 +944,72 @@ function initLayerBar(meta) {
         btn.addEventListener('click', () => setLayer(layer.id));
         bar.appendChild(btn);
     });
+
+    // 河网是矢量叠加层，不参与"格点图层"的单选，单独做一个开关
+    const divider = document.createElement('div');
+    divider.className = 'layer-divider';
+    bar.appendChild(divider);
+
+    const riverBtn = document.createElement('button');
+    riverBtn.className = 'layer-btn toggle';
+    riverBtn.id = 'riverToggle';
+    riverBtn.title = '叠加河网（Natural Earth 1:10m 河流中心线）';
+    riverBtn.innerHTML = `<img src="icon/river.svg" alt=""><span>河网</span>`;
+    riverBtn.addEventListener('click', toggleRivers);
+    bar.appendChild(riverBtn);
+}
+
+/* ================= 河网图层（矢量，可叠在任意格点图层之上） ================= */
+
+let riverData = null;      // data/rivers.json 缓存
+let riverLayer = null;     // L.GeoJSON 实例
+
+// 河流等级（Natural Earth scalerank，1 最大 ~ 9 最小）→ 线宽
+const riverWeight = (rank) => (rank <= 4 ? 2.6 : rank <= 6 ? 2.0 : rank <= 8 ? 1.5 : 1.1);
+
+async function toggleRivers() {
+    const btn = $('#riverToggle');
+    if (state.riversOn) {
+        if (riverLayer) state.map.removeLayer(riverLayer);
+        state.riversOn = false;
+        btn.classList.remove('active');
+        return;
+    }
+    if (!riverData) {
+        try {
+            riverData = await fetch('data/rivers.json').then(r => r.json());
+        } catch (err) {
+            console.warn('rivers load failed:', err.message);
+            showToast('河网数据加载失败');
+            return;
+        }
+    }
+    if (!riverLayer) {
+        riverLayer = L.geoJSON(riverData, {
+            pane: 'riverPane',
+            style: f => ({
+                color: '#5cc8ff',
+                weight: riverWeight(f.properties.rank || 9),
+                opacity: 0.9,
+                lineCap: 'round',
+                lineJoin: 'round',
+            }),
+            onEachFeature: (f, layer) => {
+                layer.bindTooltip(f.properties.name, {
+                    sticky: true, direction: 'top', offset: [0, -4], className: 'river-tip'
+                });
+            },
+        });
+    }
+    riverLayer.addTo(state.map);
+    state.riversOn = true;
+    btn.classList.add('active');
 }
 
 function setLayer(layerId) {
     if (layerId === state.layerId) return;
     state.layerId = layerId;
-    document.querySelectorAll('.layer-btn').forEach(b => {
+    document.querySelectorAll('.layer-btn[data-layer]').forEach(b => {
         b.classList.toggle('active', b.dataset.layer === layerId);
     });
     updateLegend();

@@ -160,6 +160,35 @@ body {
 }
 .layer-btn.active img { opacity: 1; }
 
+/* 河网开关（叠加层，样式和格点图层区分开：虚线边框） */
+.layer-divider {
+    height: 1px;
+    margin: 4px 8px;
+    background: rgba(255, 255, 255, 0.14);
+}
+.layer-btn.toggle {
+    border: 1px dashed rgba(92, 200, 255, 0.35);
+}
+.layer-btn.toggle.active {
+    border-style: solid;
+    color: #fff;
+    border-color: rgba(92, 200, 255, 0.75);
+    background: linear-gradient(135deg, rgba(92, 200, 255, 0.25), rgba(56, 189, 248, 0.12));
+    box-shadow: 0 0 12px rgba(92, 200, 255, 0.3);
+}
+
+/* 河流名称提示 */
+.leaflet-tooltip.river-tip {
+    background: rgba(8, 14, 26, 0.92);
+    border: 1px solid rgba(92, 200, 255, 0.5);
+    color: #cdeeff;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.leaflet-tooltip.river-tip::before { display: none; }
+
 /* ============ 右侧面板 ============ */
 .sidebar {
     position: fixed;
