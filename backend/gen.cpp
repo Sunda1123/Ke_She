@@ -16,10 +16,12 @@ using json = nlohmann::json;
 namespace {
 
 const double PI = 3.14159265358979323846;
-const char* SCHEMA_VERSION = "8";   // 表结构/公式/数据源变更时 +1，老数据库会自动重建
+const char* SCHEMA_VERSION = "9";   // 表结构/公式/数据源变更时 +1，老数据库会自动重建
+                                    // 9：grid_data 新增 wind_u / wind_v 风矢量分量（风场流线动画）
 
 double clampv(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 double round1(double v) { return std::round(v * 10.0) / 10.0; }
+double round2(double v) { return std::round(v * 100.0) / 100.0; }
 
 std::string fmt1(double v) {
     char buf[32];
@@ -91,6 +93,27 @@ std::vector<double> makeWind(int t) {
     return g;
 }
 
+// 合成风矢量场（u 向东 / v 向北，单位 m/s）：风速大小用 wind 网格，方向按气象约定（风从哪来）
+// 以西北风为主，叠加随空间、时间缓慢变化的扰动，形成类似真实天气图的气旋/切变弯曲
+void makeWindUV(int t, const std::vector<double>& wind,
+                std::vector<double>& u, std::vector<double>& v) {
+    u.resize(wind.size());
+    v.resize(wind.size());
+    double drift = 0.25 * std::sin(t * PI / 12.0);
+    for (int r = 0; r < GRID_ROWS; ++r) {
+        double y = (double)r / (GRID_ROWS - 1);
+        for (int c = 0; c < GRID_COLS; ++c) {
+            double x = (double)c / (GRID_COLS - 1);
+            double dirDeg = 295.0 + 60.0 * wave(x * 0.9 + drift, y * 0.9, 41)
+                                    + 22.0 * std::cos(y * 5.2 - t * PI / 10.0);
+            double rad = dirDeg * PI / 180.0;
+            double sp = wind[r * GRID_COLS + c];
+            u[r * GRID_COLS + c] = round2(-sp * std::sin(rad));
+            v[r * GRID_COLS + c] = round2(-sp * std::cos(rad));
+        }
+    }
+}
+
 // 植被覆盖度：东北高（森林草原）、西部低（荒漠），随时间是稳定的
 std::vector<double> makeVeg() {
     std::vector<double> g(GRID_ROWS * GRID_COLS);
@@ -135,9 +158,10 @@ std::vector<double> makeRain(int t) {
 // 文件缺失或数据不完整时自动退回 makeTemp/makeHumidity/makeWind/makeRain 合成数据。
 struct WeatherData {
     bool ok = false;
+    bool hasWindUV = false;   // weather_grid.json 里有没有 wind_u / wind_v（老文件没有）
     std::string source;
     long long baseEpoch = 0;
-    std::vector<std::vector<double>> temp, humidity, wind, rain;
+    std::vector<std::vector<double>> temp, humidity, wind, windU, windV, rain;
 };
 
 std::string g_weatherDir;
@@ -179,11 +203,19 @@ void loadWeather() {
     take("humidity", g_wx.humidity);
     take("wind", g_wx.wind);
     take("rain", g_wx.rain);
+    if (j.contains("wind_u") && j.contains("wind_v") &&
+        (int)j["wind_u"].size() >= TIME_STEPS && (int)j["wind_v"].size() >= TIME_STEPS &&
+        (int)j["wind_u"][0].size() == GRID_ROWS * GRID_COLS &&
+        (int)j["wind_v"][0].size() == GRID_ROWS * GRID_COLS) {
+        take("wind_u", g_wx.windU);
+        take("wind_v", g_wx.windV);
+        g_wx.hasWindUV = true;
+    }
     g_wx.baseEpoch = epochs[0].get<long long>();
     g_wx.source = j.value("source", std::string("Open-Meteo"));
     g_wx.ok = true;
     std::cout << "[wx] using real weather: " << g_wx.source << " (" << epochs.size() << " steps)"
-              << std::endl;
+              << (g_wx.hasWindUV ? ", with wind u/v" : ", wind direction synthetic") << std::endl;
 }
 
 // ============ 真实土地覆被数据（MODIS MCD12Q1 LC_Type1，IGBP 17 类）============
@@ -512,6 +544,15 @@ void seedIfNeeded(Db& db) {
             }
             std::vector<double> veg = makeVeg();
 
+            // 风矢量（u/v）：真实数据带风向就用真实分量，否则按风速合成方向场
+            std::vector<double> windU, windV;
+            if (g_wx.ok && g_wx.hasWindUV) {
+                windU = g_wx.windU[t];
+                windV = g_wx.windV[t];
+            } else {
+                makeWindUV(t, wind, windU, windV);
+            }
+
             std::vector<double> fire(temp.size());
             for (size_t i = 0; i < fire.size(); ++i) {
                 fire[i] = round1(fireRisk(temp[i], humidity[i], wind[i], veg[i], rain[i], riskLc[i]));
@@ -526,6 +567,8 @@ void seedIfNeeded(Db& db) {
             insertGrid("temp", temp);
             insertGrid("humidity", humidity);
             insertGrid("wind", wind);
+            insertGrid("wind_u", windU);
+            insertGrid("wind_v", windV);
             insertGrid("veg", veg);
             insertGrid("rain", rain);
             insertGrid("fire", fire);

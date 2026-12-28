@@ -159,6 +159,91 @@ body {
     box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
 }
 .layer-btn.active img { opacity: 1; }
+.layer-btn .anim-ico {
+    font-size: 16px;
+    line-height: 20px;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #7dd3fc;
+    opacity: 0.85;
+}
+.layer-btn.toggle.active .anim-ico { opacity: 1; text-shadow: 0 0 8px rgba(125, 211, 252, 0.9); }
+
+/* 色斑 / 粒子特效 canvas（定位由 Leaflet 图层控制，这里只兜底） */
+.leaflet-pane > canvas.bbox-canvas { pointer-events: none; }
+
+/* ============ 地图动效（边界流光 / 河流流向 / 切层淡入 / 图例流光） ============ */
+@keyframes borderFlow { to { stroke-dashoffset: -344; } }
+.border-flow {
+    stroke-dasharray: 22 322;
+    stroke-linecap: round;
+    animation: borderFlow 5s linear infinite;
+}
+
+@keyframes riverFlow { to { stroke-dashoffset: -14; } }
+.river-flow {
+    stroke-dasharray: 5 9;
+    animation: riverFlow 1.6s linear infinite;
+}
+
+@keyframes fieldFadeIn { from { opacity: 0.15; } to { opacity: 1; } }
+.bbox-canvas.field-fade-in { animation: fieldFadeIn 0.32s ease-out; }
+
+.legend-bar { position: relative; overflow: hidden; }
+@keyframes legendShine { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+.legend-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 42%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+    animation: legendShine 2.8s linear infinite;
+    pointer-events: none;
+}
+.anim-off .border-flow,
+.anim-off .river-flow,
+.anim-off .station-pulse,
+.anim-off .fire-marker,
+.anim-off .hotspot-icon,
+.anim-off .legend-bar::after { animation-play-state: paused; }
+
+/* ============ 鼠标悬停风速提示 ============ */
+.wind-tip {
+    position: fixed;
+    z-index: 1500;
+    pointer-events: none;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(8, 14, 26, 0.92);
+    border: 1px solid rgba(92, 200, 255, 0.45);
+    color: #cdeeff;
+    font-size: 12px;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.wind-tip b { color: #fff; }
+.wind-tip.hidden { display: none; }
+
+/* ============ 火势蔓延模拟 HUD ============ */
+.sim-hud {
+    position: fixed;
+    top: 140px;
+    left: 116px;
+    width: 318px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text);
+}
+.sim-hud.hidden { display: none; }
+.sim-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; margin-bottom: 5px; }
+.sim-head .mini-btn { padding: 2px 10px; font-size: 11px; }
+.sim-place { color: #fdba74; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.sim-meta { display: flex; justify-content: space-between; color: #bfe8ff; margin-bottom: 4px; }
+.sim-hint { color: var(--muted); font-size: 10.5px; line-height: 1.4; }
+.sim-btn { display: block; width: 100%; margin-top: 8px; text-align: center; }
 
 /* 河网开关（叠加层，样式和格点图层区分开：虚线边框） */
 .layer-divider {
@@ -451,8 +536,40 @@ body {
     color: var(--muted);
 }
 .legend-cats.hidden { display: none; }
+
+/* 图例下方的动效提示（风场流线 / 火势蔓延 / 降水粒子） */
+.legend-anim {
+    margin-top: 6px;
+    min-height: 13px;
+    font-size: 10.5px;
+    line-height: 1.3;
+    color: #7dd3fc;
+}
+.legend-anim.off { color: var(--muted); }
+.legend-anim:empty { display: none; }
 .legend-cat { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .legend-cat i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* 极高火险站点：白色描边呼吸脉冲 */
+@keyframes stationPulse {
+    0%, 100% { stroke-width: 1.5; filter: drop-shadow(0 0 2px rgba(255, 110, 70, 0.55)); }
+    50% { stroke-width: 3.8; filter: drop-shadow(0 0 9px rgba(255, 110, 70, 0.95)); }
+}
+.leaflet-interactive.station-pulse { animation: stationPulse 1.9s ease-in-out infinite; }
+
+/* 卫星火点：白色外圈闪烁 */
+@keyframes fireBlink {
+    0%, 100% { stroke-opacity: 0.95; stroke-width: 1.5; }
+    50% { stroke-opacity: 0.35; stroke-width: 3.0; }
+}
+.fire-marker { animation: fireBlink 1.7s ease-in-out infinite; }
+
+/* 历史火点 emoji：光晕呼吸（只动 filter，不能动 transform —— 会破坏 Leaflet 定位） */
+@keyframes hotspotGlow {
+    0%, 100% { filter: drop-shadow(0 0 5px rgba(249, 115, 22, 0.75)); }
+    50% { filter: drop-shadow(0 0 11px rgba(255, 150, 60, 1)); }
+}
+.hotspot-icon { animation: hotspotGlow 2.4s ease-in-out infinite; }
 
 /* 历史常起火点标记 */
 .hotspot-icon {

@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-抓取真实的 72 小时气象数据（温度 / 相对湿度 / 风速 / 降水量），生成 public/data/weather_grid.json
+抓取真实的 72 小时气象数据（温度 / 相对湿度 / 风速 / 风向 / 降水量），生成 public/data/weather_grid.json
+风速 + 风向会换算成风矢量分量 wind_u（向东）/ wind_v（向北），供前端风场流线动画使用。
 
 两种模式：
   python tools/fetch_weather.py                  → Open-Meteo 实时预报（best_match：ECMWF/ICON/GFS）
@@ -20,6 +21,7 @@
 本机时钟在 2026 年，Open-Meteo 证书链校验可能报「certificate has expired」，脚本会自动退回不校验证书并提示。
 """
 import json
+import math
 import os
 import ssl
 import sys
@@ -32,7 +34,7 @@ STEP_HOURS = 3
 MIN_STEPS = 24          # 至少要够 72 小时
 TZ = "Asia/Shanghai"
 TZ_OFF = 8 * 3600
-HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation"
+HOURLY = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation"
 
 
 def urlopen(url, timeout=120):
@@ -150,7 +152,7 @@ def main():
                     v = min(100.0, max(1.0, v))
                 elif name == "rain":
                     v = max(0.0, v)
-                out[r * COLS + c] = round(v, 1)
+                out[r * COLS + c] = round(v, 2 if name in ("wind_u", "wind_v") else 1)
         return out
 
     grid = {}
@@ -160,6 +162,19 @@ def main():
             coarse = [float(pt["hourly"][hk][i] or 0.0) for pt in raw]
             grid[name].append(interp(coarse, name))
 
+    # 风矢量：风向是"风从哪来"（气象约定，度，正北为 0 顺时针），换算成 u（向东）/ v（向北）
+    grid["wind_u"], grid["wind_v"] = [], []
+    for i in picked:
+        cu, cv = [], []
+        for pt in raw:
+            sp = float(pt["hourly"]["wind_speed_10m"][i] or 0.0)
+            deg = float(pt["hourly"]["wind_direction_10m"][i] or 0.0)
+            rad = math.radians(deg)
+            cu.append(-sp * math.sin(rad))
+            cv.append(-sp * math.cos(rad))
+        grid["wind_u"].append(interp(cu, "wind_u"))
+        grid["wind_v"].append(interp(cv, "wind_v"))
+
     out = {
         "source": "Open-Meteo " + ("ERA5 再分析" if archive_date else "预报(ECMWF/ICON/GFS)"),
         "mode": "era5" if archive_date else "forecast",
@@ -168,7 +183,8 @@ def main():
         "rows": ROWS, "cols": COLS, "step_hours": STEP_HOURS,
         "times_epoch": epochs,
         "temp": grid["temp"], "humidity": grid["humidity"],
-        "wind": grid["wind"], "rain": grid["rain"],
+        "wind": grid["wind"], "wind_u": grid["wind_u"], "wind_v": grid["wind_v"],
+        "rain": grid["rain"],
     }
     path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                          "..", "public", "data", "weather_grid.json"))
@@ -178,7 +194,7 @@ def main():
     t0 = datetime.fromtimestamp(epochs[0], timezone.utc) + timedelta(seconds=tz_off)
     t1 = datetime.fromtimestamp(epochs[-1], timezone.utc) + timedelta(seconds=tz_off)
     print("时次 %d 个：%s → %s（本地时间）" % (len(epochs), t0.strftime("%m-%d %H:%M"), t1.strftime("%m-%d %H:%M")))
-    for name in ("temp", "humidity", "wind", "rain"):
+    for name in ("temp", "humidity", "wind", "wind_u", "wind_v", "rain"):
         vals = grid[name][0]
         print("  %-9s t=0  min %.1f  max %.1f  mean %.1f" % (name, min(vals), max(vals), sum(vals) / len(vals)))
 

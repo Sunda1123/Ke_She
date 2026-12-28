@@ -25,6 +25,14 @@
 - **历史常起火点**：地图上标出 14 个历史常起火区域（🔥 标记），侧栏「历史火点」可看清单/成因/次数并点击定位
 - **火险指数精修**：引入 地表覆盖可燃物系数 + 非线性干湿/风速项 + 降水抑制，见「七、火险指数怎么算的」
 - **拖动 / 播放时间轴**：24 个时次（每 3 小时一帧，共 72 小时预报）
+- **Ventusky 风格动效（左侧「动效」按钮可一键开关）**：
+  - **风场流线**（风速图层）：1500 个流线粒子按 `wind_u / wind_v` 风向矢量场流动，拖尾渐隐，颜色跟随风速色带
+  - **火势蔓延**（火险指数图层）：卫星火点 / 历史火点向外扩散小波纹；少量火星从火点及 ≥68 极高火险格点冒出，顺着风向轻轻飘散（幅度已调小，不抢色斑）
+  - **等值线流动动画**（温度 / 相对湿度 / 植被覆盖度 / 火险指数）：用 marching squares 从网格生成等值线，沿内蒙古边界裁剪后用流动虚线绘制（虚线偏移随时间推进）
+  - **降水粒子**（降水量图层）：只在有降水的区域落稀疏雨丝（500 条，雨区光晕/扫描/闪电已调淡，随风倾斜），且只要该格有降水色斑就明显显色，一眼能看出雨区
+  - **时次平滑过渡**：切换 / 播放时间轴时，色斑在两个时次的网格之间做 560 ms 线性插值过渡（不再硬切帧）
+  - **标记呼吸动画**：极高火险站点白色描边脉冲、卫星火点白圈闪烁、历史火点 🔥 光晕呼吸
+  - 图例下方会显示当前图层正在播放的动效说明；关闭「动效」后立即回到静态渲染
 - **看站点**：16 个盟市监测站，圆点颜色 = 五级火险气象等级（低/较低/较高/高/极高）；点击站点弹出 5 项要素 + 火险指数 + 地表类型 + **未来 72 小时火险折线图**
 - **火险气象等级（五级）**：低 / 较低 / 较高 / 高 / 极高，站点、KPI、预警、CSV 统一使用
 - **预警信号（蓝/黄/橙/红）与流程**：达到较高及以上自动生成预警信号；状态流转 待会商 → 已签发 → 已发布 → 已确认（管理员逐级操作，写数据库）
@@ -100,7 +108,7 @@ Ke_She2/
 │   ├── data/neimenggu.json  内蒙古自治区边界 GeoJSON（画边界 + 裁剪色斑用）
 │   ├── data/landcover_grid.json  MODIS MCD12Q1 土地覆被网格（IGBP 17 类，198×354）
 │   ├── data/modis_landcover_raw.png  MODIS 原图（NASA GIBS 渲染，2832×1584，土地覆被图层显示用）
-│   ├── data/weather_grid.json    真实气象要素（Open-Meteo ERA5/预报，33×59×24 时次）
+│   ├── data/weather_grid.json    真实气象要素（Open-Meteo ERA5/预报，33×59×24 时次，含 wind_u/wind_v）
 │   ├── data/rivers.json     河网（Natural Earth 1:10m 河流中心线，裁到内蒙古，21 条）
 │   ├── data/china_provinces.json  全国省级边界（已不使用，保留备用）
 │   ├── data/neimenggu_cities.json 内蒙古 12 盟市中文名标注
@@ -108,7 +116,7 @@ Ke_She2/
 │   └── vendor/leaflet/      Leaflet 1.9.4 本地库
 ├── tools/
 │   ├── fetch_landcover.py   抓取 MODIS MCD12Q1 土地覆被（NASA GIBS）→ landcover_grid.json + 原图 PNG
-│   ├── fetch_weather.py     抓取真实气象要素（Open-Meteo ERA5/预报）→ weather_grid.json
+│   ├── fetch_weather.py     抓取真实气象要素 + 风向（Open-Meteo ERA5/预报，换算 u/v）→ weather_grid.json
 │   └── fetch_rivers.py      抓取河网（Natural Earth 1:10m，英文名转中文、裁到内蒙古）→ rivers.json
 ├── data/fire.db             SQLite 数据库（运行时生成）
 └── README.md
@@ -144,16 +152,19 @@ Ke_She2/
 | 数据 | 来源 | 文件 |
 |---|---|---|
 | 土地覆被（IGBP 17 类） | **真实**：MODIS MCD12Q1 via NASA GIBS | `public/data/landcover_grid.json` |
-| 温度 / 相对湿度 / 风速 / 降水 | **真实**（有文件时）：Open-Meteo ERA5 或预报 | `public/data/weather_grid.json` |
+| 温度 / 相对湿度 / 风速 / 风向 / 降水 | **真实**（有文件时）：Open-Meteo ERA5 或预报（风速+风向换算成 `wind_u`/`wind_v`） | `public/data/weather_grid.json` |
 | 植被覆盖度 | 合成（`wave()` 噪声，空间固定不随时间变） | 代码内生成 |
 | 火险指数 | 由上面 5 个要素 + 地表覆被按公式算出 | — |
 | 站点 / 警报 / 历史火点 / 卫星火点 | 合成（示意数据） | — |
 
 - **真实气象数据怎么来**：`python tools\fetch_weather.py`（实时预报）或 `python tools\fetch_weather.py 2026-04-20`（ERA5 历史，火险高发期演示用），
-  脚本抓 9×16 粗网格 → 双线性插值到 33×59 → 每 3 小时一个时次存 24+ 个时次。
-  **断网 / 没有这个文件 → 后端自动退回 `makeTemp/makeHumidity/makeWind/makeRain` 合成的日内变化数据，接口不变。**
+  脚本抓 9×16 粗网格（含 `wind_direction_10m` 风向）→ 双线性插值到 33×59 → 每 3 小时一个时次存 24+ 个时次，
+  并把风速 + 风向换算成风矢量分量 `wind_u`（向东）/ `wind_v`（向北，m/s）一起写进 JSON（供风场流线动画用）。
+  **断网 / 没有这个文件 → 后端自动退回 `makeTemp/makeHumidity/makeWind/makeRain` 合成的日内变化数据，接口不变；
+  老版本 `weather_grid.json` 没有 `wind_u/wind_v` 时，后端用 `makeWindUV()` 按风速合成风向场兜底。**
   界面右上角副标题会显示当前数据来源（`Open-Meteo ERA5 再分析` 或 `模拟数据`）。
-- 7 个图层（温度/湿度/风/植被/降水/火险/土地覆被）× 24 时次 × 33×59 格点 → 存进 `grid_data`（每张网格是一个 JSON 数组文本）
+- 7 个图层（温度/湿度/风/植被/降水/火险/土地覆被）× 24 时次 × 33×59 格点 → 存进 `grid_data`（每张网格是一个 JSON 数组文本）；
+  另外每个时次还存 `wind_u` / `wind_v` 两张风矢量网格（只给动效用，不在图层面板里显示）
 - 16 个站点 × 24 时次读数（从网格按经纬度双线性采样，地表类型取周边主要可燃物类型）→ `station_readings`
 - 每站 72 小时火险峰值 ≥ 50 → 一条警报进 `alerts`
 - 14 个历史常起火点 → `fire_hotspots`
@@ -166,7 +177,7 @@ Ke_She2/
 | 方法 | URL | 作用 | 权限 | 返回示例 |
 |---|---|---|---|---|
 | GET | `/api/meta` | 图层配置（名称/单位/范围/色带）、时间轴 | - | `{title, bbox, steps, times[], layers[]}` |
-| GET | `/api/layers/{layer}?t=0` | 某图层某时次的 33×59 网格 | - | `{layer, t, rows, cols, values[]}` |
+| GET | `/api/layers/{layer}?t=0` | 某图层某时次的 33×59 网格（`wind` 额外带 `u[]`/`v[]` 风矢量分量） | - | `{layer, t, rows, cols, values[], u?, v?}` |
 | GET | `/api/stations?t=0` | 某时次全部站点读数（按火险降序，含 `landcover`/`landcoverName`） | - | `{t, label, stations[]}` |
 | GET | `/api/stations/{id}/history` | 某站 24 个时次的 5 要素 + 火险序列 | - | `{stationId, name, times[], series:{temp,humidity,wind,veg,rain,risk}}` |
 | GET | `/api/nearest?lat=&lng=` | 离经纬度最近的站点 + 距离（km） | - | `{station:{id,name,lat,lng,distanceKm}}` |
@@ -268,14 +279,17 @@ risk = clamp((raw - 0.16) / 0.60, 0, 1) * 100
 ## 八、代码阅读路线（建议按顺序看）
 
 1. `backend/risk.h` —— 火险公式、等级、双线性采样（最短最核心，先看这个）
-2. `backend/gen.cpp` —— 数据怎么来：`loadWeather()` 读真实气象 / `loadLandcoverGrid()` 读真实覆被 / `wave()` 合成兜底 → `fireRisk()` → 写 SQLite
+2. `backend/gen.cpp` —— 数据怎么来：`loadWeather()` 读真实气象（含风矢量 `wind_u`/`wind_v`）/ `loadLandcoverGrid()` 读真实覆被 / `wave()` 合成兜底（`makeWindUV()` 合成风向场）→ `fireRisk()` → 写 SQLite
 3. `backend/db.h` / `db.cpp` —— SQLite 封装（RAII + `?` 占位符绑定）
 4. `backend/auth.h` —— 登录：密码哈希（FNV-1a）、随机 token、`currentUser()` 从 `Authorization: Bearer` 查会话
 5. `backend/live.h` —— 后台线程：每 10 秒以 t=0 网格为基准抖动站点读数、跨阈值插实时警报、`live_tick +1`
 6. `backend/main.cpp` —— 14 个 API 路由（其中 `requireAdmin()` 守 4 个写接口）、`rebuildStationData()` 新增/移动站点时按网格重算读数
 7. `public/app.js`：
    - `state` 全局状态 → `boot()` 启动流程 → `api()` 统一 fetch（自动带 `Authorization: Bearer`，401/403 弹登录框）
-   - `fieldDataUrl()`：把网格 → 双线性插值 → 查色带 → PNG（**这就是 Ventusky 色斑的简化版**）
+   - `BboxCanvasLayer` + `renderFieldCanvas()`：色斑 canvas 图层（定位方式和 ImageOverlay 一致，支持逐帧重画）；
+     网格 → 双线性插值 → 查色带 → ImageData → 裁剪到内蒙古边界（**Ventusky 色斑的简化版**）
+   - 动效引擎：`ensureAnimLoop()` / `animFrame()`（帧间插值 + 粒子 rAF 主循环）、`updateWindFx()`（风场流线）、
+     `updateFireFx()`（火势蔓延：扩散波纹 + 火星）、`updateRainFx()`（降水粒子）、`updateContours()`（等值线流动）、`toggleAnim()`（动效开关）
    - `loadField()` / `loadStations()` / `loadAlerts()`：取数据并更新地图与侧栏
    - `renderKpi()` 顶部统计 / `renderAlertPanel()` 筛选 / `drawRiskChart()` canvas 折线 / `onMapClick()` 最近站点
    - `openStationModal()` / `submitStation()` / `deleteStation()` 站点增删改 / `initLive()` 轮询心跳
@@ -316,7 +330,10 @@ risk = clamp((raw - 0.16) / 0.60, 0, 1) * 100
 - **边界数据里的"那一块缺口"**：标准行政区划数据（DataV / 高德来源）把**黑龙江省大兴安岭地区加格达奇区**（约 123.8–124.4°E、50.2–50.6°N，1351 km²，行政上属黑龙江、地理上嵌在呼伦贝尔市鄂伦春自治旗境内）当作「洞」挖掉了。
   对本平台来说那是大兴安岭林区（防火重点关注区），留个洞既难看也没意义 → 已把 `neimenggu.json` / `neimenggu_cities.json` 里的内环删掉（只保留外环），边界线与色斑裁剪现在是完整的一块
 - 中文地名：拉远显示「内蒙古自治区」，放大（zoom ≥ 5.75）换成 `neimenggu_cities.json` 里的 12 个盟市名
-- **色斑裁剪**：`fieldDataUrl()` 渲染完网格后用 `globalCompositeOperation='destination-in'` 沿内蒙古边界 `fill('evenodd')` 裁掉行政区外像素，所以色斑和边界完全重合
+- **色斑裁剪**：`renderFieldCanvas()` 渲染完网格后用 `globalCompositeOperation='destination-in'` 沿内蒙古边界 `fill('evenodd')` 裁掉行政区外像素，所以色斑和边界完全重合
+- **动效图层**：`fieldPane`（z-index 350，色斑 canvas）→ `contourPane`（352，等值线 canvas）→ `fxPane`（355，粒子特效 canvas）→ `riverPane`（360）。三块 canvas 都按 bbox 的墨卡托范围定位（`BboxCanvasLayer`），随缩放动画一起变换；
+  粒子用「每帧半透明擦除（`destination-out`）+ `lighter` 叠加」做拖尾，内部坐标系 1000×H 像素（墨卡托等角，所以 u/v 方向直接就是屏幕方向）；
+  等值线用 `buildContourPath()` 建一次 `Path2D` 并缓存在网格对象上（WeakMap），逐帧只改 `lineDashOffset` 做流动效果，开销很小
 - **行政区以外压暗**：`maskPane`（z-index 300，夹在底图与色斑之间）放一张多边形：外圈是一张大矩形、内蒙古的环当作"洞"（Leaflet 默认 `fill-rule: evenodd`），`fillOpacity: 0.62` 把邻国/邻省压暗。
   这样既保留地理参照（境外火、沙源、上游天气系统），又把视觉重点留在自治区内。想彻底隐藏外部就把 `fillOpacity` 改成 `1`，想完全不加遮罩就删掉那次 `L.polygon(...)` 调用
 - 即使断网：色斑场、站点圆点、省界、中文地名、历史火点、侧栏、时间轴照样能跑，只是底图瓦片变灰

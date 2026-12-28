@@ -95,11 +95,26 @@
             <span id="legendMin">--</span>
             <span id="legendMax">--</span>
         </div>
+        <div class="legend-anim" id="legendAnim"></div>
         <div class="legend-cats hidden" id="legendCats"></div>
     </div>
 
     <!-- 提示条 -->
     <div class="toast hidden" id="toast"></div>
+
+    <!-- 鼠标悬停风速提示 -->
+    <div class="wind-tip hidden" id="windTip"></div>
+
+    <!-- 火势蔓延模拟 HUD -->
+    <div class="sim-hud glass hidden" id="simHud">
+        <div class="sim-head">
+            <span>🔥 火势蔓延模拟</span>
+            <button class="mini-btn" id="simClose">停止</button>
+        </div>
+        <div class="sim-place" id="simPlace">--</div>
+        <div class="sim-meta"><span id="simHour">T+0h</span><span id="simCells">过火 0 格</span></div>
+        <div class="sim-hint">元胞自动机：风向 u/v + 可燃物系数 + 火险指数 · 推演一遍后停在最终范围</div>
+    </div>
 
     <!-- 登录弹窗 -->
     <div class="modal-backdrop hidden" id="loginModal">

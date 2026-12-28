@@ -321,13 +321,27 @@ int main() {
                 return;
             }
 
-            sendJson(res, {
+            json body = {
                 {"layer", layerId}, {"t", t},
                 {"label", stepLabel(baseTime(db), t)},
                 {"rows", isLandcover ? LC_ROWS : GRID_ROWS},
                 {"cols", isLandcover ? LC_COLS : GRID_COLS},
                 {"values", json::parse(valuesJson)}
-            });
+            };
+            // 风速图层额外附带风向矢量分量 u（向东）/ v（向北，m/s），前端画风场流线动画
+            if (layerId == "wind") {
+                std::string uJson = db.queryText(
+                    "SELECT data FROM grid_data WHERE time_idx=" + std::to_string(t) +
+                    " AND layer='wind_u'", "");
+                std::string vJson = db.queryText(
+                    "SELECT data FROM grid_data WHERE time_idx=" + std::to_string(t) +
+                    " AND layer='wind_v'", "");
+                if (!uJson.empty() && !vJson.empty()) {
+                    body["u"] = json::parse(uJson);
+                    body["v"] = json::parse(vJson);
+                }
+            }
+            sendJson(res, body);
         });
 
         // ---------- GET /api/stations?t=0：某时次全部站点读数（按火险降序） ----------
