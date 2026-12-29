@@ -8,7 +8,7 @@
 
 ## 一、它是什么
 
-一张全屏的内蒙古地图，上面叠着 6 层气象/火险色斑图，可以：
+一张全屏的内蒙古地图，上面叠着 6 层气象/火险色斑图和 1 层土地覆被（共 7 个可切换图层），可以：
 
 - **只显示内蒙古自治区**：只画内蒙古边界与 12 个盟市中文地名，不再显示其他省份边界/省名；视野自动对准内蒙古
 - **色斑裁剪到内蒙古边界**：温度等 6 层色斑只画在内蒙古行政区内（边界外透明），不再是一个矩形
@@ -47,7 +47,7 @@
 - **实时模拟**：后端后台线程每 10 秒模拟一次「最新观测」小幅波动，前端自动刷新（实时模拟 ↑ 计数跳动）
 - **图例**：左下角实时显示当前图层的色带/分类、单位和数值范围
 
-> ⚠️ 数据是后端**模拟生成**的合成数据（不接真实气象台），用于演示系统流程与可视化效果。
+> ⚠️ **真实数据 + 合成数据混合**：土地覆被（MODIS MCD12Q1）、气象要素（Open-Meteo ERA5）、河网（Natural Earth）来自真实开放数据，有本地文件时自动使用、缺失自动退回合成；站点、预警、历史火点、卫星火点、植被覆盖度为合成示意数据，用于演示系统流程与可视化效果。详见第四节。
 
 ---
 
@@ -89,7 +89,7 @@ server.exe         :: 启动后端（控制台保持打开）
 ```
 Ke_She2/
 ├── backend/                 C++ 后端
-│   ├── main.cpp             路由（/api/* 共 16 个）+ 静态文件托管 + 图层/色谱/分类定义
+│   ├── main.cpp             路由（/api/* 共 18 个）+ 静态文件托管 + 图层/色谱/分类定义
 │   ├── gen.h / gen.cpp      模拟数据生成：网格 / 地面覆被 / 站点读数 / 警报 / 历史火点 → 写入 SQLite
 │   ├── risk.h               火险指数公式（精修版）+ 等级阈值 + 网格双线性采样
 │   ├── land.h               土地覆被 IGBP 17 类：中文名 / 图例配色 / 可燃物系数 / 兜底规则
@@ -196,7 +196,7 @@ Ke_She2/
 | POST | `/api/alerts/{id}/advance` | 预警状态流转：待会商→已签发→已发布→已确认 | **管理员** | `{ok, id, status}` |
 
 `layer` 取值：`temp` / `humidity` / `wind` / `veg` / `rain` / `fire` / `landcover`；`t` 取值 0~23。
-`landcover` 是**分类图层**：值 0=城市建成区、1=农田、2=草原、3=森林、4=荒漠戈壁，`/api/meta` 里带 `categorical: true` 和 `categories[]`（名称+颜色）。
+`landcover` 是**分类图层**，值为 MODIS MCD12Q1 的 **IGBP 17 类编码 0~16**（编码与可燃物系数对照见第七节），`/api/meta` 里带 `categorical: true` 和 `categories[]`（名称+颜色）。
 需要登录的接口带请求头 `Authorization: Bearer <token>`；未登录返回 `401`，角色不对返回 `403`。
 
 ---
@@ -283,7 +283,7 @@ risk = clamp((raw - 0.16) / 0.60, 0, 1) * 100
 3. `backend/db.h` / `db.cpp` —— SQLite 封装（RAII + `?` 占位符绑定）
 4. `backend/auth.h` —— 登录：密码哈希（FNV-1a）、随机 token、`currentUser()` 从 `Authorization: Bearer` 查会话
 5. `backend/live.h` —— 后台线程：每 10 秒以 t=0 网格为基准抖动站点读数、跨阈值插实时警报、`live_tick +1`
-6. `backend/main.cpp` —— 14 个 API 路由（其中 `requireAdmin()` 守 4 个写接口）、`rebuildStationData()` 新增/移动站点时按网格重算读数
+6. `backend/main.cpp` —— 18 个 API 路由（其中 `requireAdmin()` 守 5 个写接口）、`rebuildStationData()` 新增/移动站点时按网格重算读数
 7. `public/app.js`：
    - `state` 全局状态 → `boot()` 启动流程 → `api()` 统一 fetch（自动带 `Authorization: Bearer`，401/403 弹登录框）
    - `BboxCanvasLayer` + `renderFieldCanvas()`：色斑 canvas 图层（定位方式和 ImageOverlay 一致，支持逐帧重画）；
